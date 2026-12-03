@@ -2,6 +2,9 @@
   "compilerOptions": {
     // Target latest version of ECMAScript.
     "target": "es6",
+    // Type definitions for the APIs the code uses (padStart is ES2017,
+    // flatMap ES2019). Babel handles the output, this only affects type checks
+    "lib": ["es2019", "dom", "dom.iterable"],
     // Search under node_modules for non-relative imports.
     "moduleResolution": "node",
     // Process & infer types from .js files.
