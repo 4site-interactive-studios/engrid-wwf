@@ -17,7 +17,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 3, 2026 @ 11:15:32 ET
+ *  Date: Thursday, December 3, 2026 @ 11:19:52 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -32623,11 +32623,25 @@ const onUpdateClick = event => {
 const fillNewAmount = overlay => {
   const state = overlay.querySelector(".en__hubPledge__state"); // Only after the save: the edit screen still has the amount field
 
-  if (!state || state.querySelector(".en__field--donationAmt")) return; // "Your current gift of $50 will be changed to $60" no longer applies
-
-  state.querySelector(".engrid-hub-amount-change")?.remove();
+  if (!state || state.querySelector(".en__field--donationAmt")) return;
   const currentAmount = parseFloat(state.dataset.engridCurrentAmount ?? "");
-  const amount = savedAmount ?? (isNaN(currentAmount) ? null : currentAmount);
+  const amount = savedAmount ?? (isNaN(currentAmount) ? null : currentAmount); // The summary above the button ("...will be changed to...") stays on the
+  // confirmation screen: it now says the change is done. Without a change
+  // (same amount, or unknown), it goes away
+
+  const summary = state.querySelector(".engrid-hub-amount-change");
+
+  if (summary) {
+    const frequency = selectedGiftId && giftFrequencies[selectedGiftId] || giftFrequency;
+    const unit = frequency && giftFrequencyUnits[frequency] || {
+      short: "",
+      long: ""
+    };
+    const summaryText = amount !== null && !isNaN(currentAmount) && amount !== currentAmount ? `Your ${frequency ? `${frequency} ` : ""}gift of ${formatAmount(currentAmount)} has been changed to ${formatAmount(amount)}${unit.long}.` : "";
+    if (summary.textContent !== summaryText) summary.textContent = summaryText;
+    summary.hidden = !summaryText;
+  }
+
   if (amount === null) return;
   const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
   const nodes = [];

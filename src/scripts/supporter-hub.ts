@@ -316,10 +316,28 @@ const fillNewAmount = (overlay: Element) => {
   const state = overlay.querySelector<HTMLElement>(".en__hubPledge__state");
   // Only after the save: the edit screen still has the amount field
   if (!state || state.querySelector(".en__field--donationAmt")) return;
-  // "Your current gift of $50 will be changed to $60" no longer applies
-  state.querySelector(".engrid-hub-amount-change")?.remove();
   const currentAmount = parseFloat(state.dataset.engridCurrentAmount ?? "");
   const amount = savedAmount ?? (isNaN(currentAmount) ? null : currentAmount);
+  // The summary above the button ("...will be changed to...") stays on the
+  // confirmation screen: it now says the change is done. Without a change
+  // (same amount, or unknown), it goes away
+  const summary = state.querySelector<HTMLElement>(".engrid-hub-amount-change");
+  if (summary) {
+    const frequency =
+      (selectedGiftId && giftFrequencies[selectedGiftId]) || giftFrequency;
+    const unit = (frequency && giftFrequencyUnits[frequency]) || {
+      short: "",
+      long: "",
+    };
+    const summaryText =
+      amount !== null && !isNaN(currentAmount) && amount !== currentAmount
+        ? `Your ${frequency ? `${frequency} ` : ""}gift of ${formatAmount(
+            currentAmount
+          )} has been changed to ${formatAmount(amount)}${unit.long}.`
+        : "";
+    if (summary.textContent !== summaryText) summary.textContent = summaryText;
+    summary.hidden = !summaryText;
+  }
   if (amount === null) return;
   const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
