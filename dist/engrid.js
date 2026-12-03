@@ -17,7 +17,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Tuesday, November 24, 2026 @ 13:18:29 ET
+ *  Date: Thursday, December 3, 2026 @ 11:15:32 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -32601,6 +32601,46 @@ const onAmountChange = event => {
 
   const overlay = document.querySelector(".en__hubOverlay--pledge .en__hubOverlay__popup");
   if (overlay) clarifyNewAmount(overlay);
+}; // EN's confirmation copy only knows [~amount], and on this screen that is the
+// gift's amount *before* the update (EN reuses the data it loaded with the
+// list and ignores the save response). So the copy can use [~new amount],
+// EN's own token on other hub states, and it's filled here with the amount
+// the donor saved: "Your next gift of [~new amount] will process..." becomes
+// "Your next gift of $60 will process...". A "$" right before the token is
+// dropped, since the amount already has one
+
+
+const NEW_AMOUNT_TOKEN = /\$?\[~new amount\]/g;
+let savedAmount = null; // The amount field is gone on the confirmation screen, so read it when
+// "Update and save" is clicked
+
+const onUpdateClick = event => {
+  const button = event.target?.closest?.(".en__hubPledge__state .en__hubPledge__panel--buttons button");
+  const field = button?.closest(".en__hubPledge__state")?.querySelector(".en__field--donationAmt");
+  if (field) savedAmount = getSelectedAmount(field);
+};
+
+const fillNewAmount = overlay => {
+  const state = overlay.querySelector(".en__hubPledge__state"); // Only after the save: the edit screen still has the amount field
+
+  if (!state || state.querySelector(".en__field--donationAmt")) return; // "Your current gift of $50 will be changed to $60" no longer applies
+
+  state.querySelector(".engrid-hub-amount-change")?.remove();
+  const currentAmount = parseFloat(state.dataset.engridCurrentAmount ?? "");
+  const amount = savedAmount ?? (isNaN(currentAmount) ? null : currentAmount);
+  if (amount === null) return;
+  const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.data.includes("[~new amount]")) nodes.push(node);
+  }
+
+  nodes.forEach(node => {
+    node.data = node.data.replace(NEW_AMOUNT_TOKEN, formatAmount(amount));
+  });
+  if (nodes.length) logger.log(`Filled [~new amount] with ${amount}`);
 }; // EN's recurring gift data has no frequency, but the giving history does
 // (recurringFrequency on each transaction). When every active recurring
 // gift has the same frequency, "recurring gift" becomes "monthly gift"
@@ -32827,6 +32867,7 @@ const updateOverlay = () => {
   if (!overlay) return; // Before the ask string, which can change the prefilled current amount
 
   if (isAutoOpenHub()) clarifyNewAmount(overlay);
+  fillNewAmount(overlay);
   stripGiftCurrency(overlay);
   applyDynamicMonthlyAskString(overlay);
   addOtherCurrencySymbol(overlay);
@@ -32843,9 +32884,11 @@ const supporterHubImprovements = () => {
   if (isAutoOpenHub()) {
     document.addEventListener("change", onAmountChange);
     document.addEventListener("input", onAmountChange);
-  } // Remember which gift opens in the edit screen. Capture phase, so it runs
-  // before EN swaps the list for the edit screen
+  } // Remember the saved amount for [~new amount] on the confirmation screen
 
+
+  document.addEventListener("click", onUpdateClick, true); // Remember which gift opens in the edit screen. Capture phase, so it runs
+  // before EN swaps the list for the edit screen
 
   document.addEventListener("click", event => {
     const item = event.target?.closest(".en__hubPledge__list__item");
