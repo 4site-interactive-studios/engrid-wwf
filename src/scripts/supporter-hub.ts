@@ -45,6 +45,30 @@ const addOtherCurrencySymbol = (overlay: Element) => {
   if (symbol.style.height !== height) symbol.style.height = height;
 };
 
+// The amount selected in the donation amount field: the "Other" input when
+// it is the active one (EN puts the donor's current amount there when it is
+// not in the default list), otherwise the checked radio
+const getSelectedAmount = (field: Element): number | null => {
+  const otherInput = field.querySelector<HTMLInputElement>(
+    "input.en__field__input--other"
+  );
+  const checked = field.querySelector<HTMLInputElement>(
+    "input[type='radio']:checked"
+  );
+  const otherAmount = otherInput
+    ? parseFloat(otherInput.value.replace(/[^\d.]/g, ""))
+    : NaN;
+  if (
+    (field.classList.contains("en__field--withOther--active") ||
+      checked?.value === "other") &&
+    !isNaN(otherAmount)
+  ) {
+    return otherAmount;
+  }
+  const checkedAmount = checked ? parseFloat(checked.value) : NaN;
+  return isNaN(checkedAmount) ? null : checkedAmount;
+};
+
 // Replace the fixed amount buttons with the donor's Sustainer Upgrade Ask String,
 // defined by the page's code block (const dynamicMonthlyAskString = "{user_data~Sustainer Upgrade Ask String}")
 const applyDynamicMonthlyAskString = (overlay: Element) => {
@@ -65,26 +89,11 @@ const applyDynamicMonthlyAskString = (overlay: Element) => {
   );
   if (!items.length) return;
   container.setAttribute("data-engrid-ask-applied", "true");
-  // The donor's current amount: the "Other" input when it is the active
-  // one (EN puts it there when the amount is not in the default list),
-  // otherwise the checked radio
   const field = container.closest<HTMLElement>(".en__field--donationAmt");
   const otherInput = container.querySelector<HTMLInputElement>(
     "input.en__field__input--other"
   );
-  const checked = container.querySelector<HTMLInputElement>(
-    "input[type='radio']:checked"
-  );
-  const otherAmount = otherInput
-    ? parseFloat(otherInput.value.replace(/[^\d.]/g, ""))
-    : NaN;
-  const currentAmount =
-    field?.classList.contains("en__field--withOther--active") &&
-    !isNaN(otherAmount)
-      ? otherAmount
-      : checked
-      ? parseFloat(checked.value)
-      : null;
+  const currentAmount = field ? getSelectedAmount(field) : null;
   const symbol =
     (items[0].querySelector("label")?.textContent || "").replace(
       /[\d.,\s]/g,
@@ -167,6 +176,179 @@ const setUpdateCardLink = (overlay: Element) => {
       toggle.click();
     }
   });
+};
+
+// Upgrade Hub (window.EngridSupporterHubAutoOpen, see
+// supporter-hub-auto-open.ts): make it clear that the amounts are the new
+// gift amount, not an increase on top of the current one
+const isAutoOpenHub = () =>
+  typeof window.EngridSupporterHubAutoOpen === "string" &&
+  window.EngridSupporterHubAutoOpen.trim() !== "";
+
+// Suffix for the button ("Give $20/month") and the summary ("$20 a month"),
+// by gift frequency
+const giftFrequencyUnits: Record<string, { short: string; long: string }> = {
+  monthly: { short: "/month", long: " a month" },
+  quarterly: { short: "/quarter", long: " a quarter" },
+  "semi-annual": { short: " every 6 months", long: " every 6 months" },
+  annual: { short: "/year", long: " a year" },
+};
+
+const formatAmount = (amount: number) =>
+  `$${amount.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+// On the edit screen (the heading above already shows the current amount):
+// - the "Donation Amount" label becomes "Choose your new monthly gift amount"
+// - once a different amount is selected, "Update and save" becomes
+//   "Give $50/month", with "Your current monthly gift of $20 will be changed
+//   to $50 a month." right above it. With the current amount selected,
+//   nothing would change, so the button keeps EN's text and the summary hides
+// The frequency is the gift's own one when known (see giftFrequencies)
+const clarifyNewAmount = (overlay: Element) => {
+  const state = overlay.querySelector<HTMLElement>(
+    ".en__hubPledge__state--activeRecurring"
+  );
+  const field = state?.querySelector<HTMLElement>(".en__field--donationAmt");
+  if (!state || !field) return;
+
+  // EN prefills the field with the gift's current amount when it renders the
+  // edit screen. Read it once, before the donor (or the ask string) changes it
+  if (state.dataset.engridCurrentAmount === undefined) {
+    const amount = getSelectedAmount(field);
+    state.dataset.engridCurrentAmount = amount === null ? "" : String(amount);
+  }
+  const currentAmount = parseFloat(state.dataset.engridCurrentAmount);
+  const frequency =
+    (selectedGiftId && giftFrequencies[selectedGiftId]) || giftFrequency;
+  const unit = (frequency && giftFrequencyUnits[frequency]) || {
+    short: "",
+    long: "",
+  };
+
+  const label = field.querySelector<HTMLElement>(":scope > .en__field__label");
+  const labelText = frequency
+    ? `Choose your new ${frequency} gift amount`
+    : "Choose your new gift amount";
+  if (label && label.textContent !== labelText) label.textContent = labelText;
+
+  const button = state.querySelector<HTMLElement>(
+    ".en__hubPledge__panel--buttons button"
+  );
+  if (!button) return;
+  // Keep EN's text once it has one ("Update and save"), to go back to it
+  if (!button.dataset.engridLabel) {
+    if (!button.textContent?.trim()) return;
+    button.dataset.engridLabel = button.textContent.trim();
+  }
+  const selectedAmount = getSelectedAmount(field);
+  const isChanging =
+    selectedAmount !== null &&
+    selectedAmount > 0 &&
+    selectedAmount !== currentAmount;
+  const buttonText = isChanging
+    ? `Give ${formatAmount(selectedAmount as number)}${unit.short}`
+    : button.dataset.engridLabel;
+  if (button.textContent !== buttonText) button.textContent = buttonText;
+
+  // Summary above the button. A live region, so screen readers hear the new
+  // amount when the selection changes
+  const buttonsPanel = button.closest<HTMLElement>(
+    ".en__hubPledge__panel--buttons"
+  );
+  if (!buttonsPanel) return;
+  let summary = state.querySelector<HTMLElement>(".engrid-hub-amount-change");
+  if (!summary) {
+    summary = document.createElement("p");
+    summary.className = "engrid-hub-amount-change";
+    summary.setAttribute("aria-live", "polite");
+    buttonsPanel.insertAdjacentElement("beforebegin", summary);
+  }
+  const summaryText =
+    isChanging && !isNaN(currentAmount)
+      ? `Your current ${frequency ? `${frequency} ` : ""}gift of ${formatAmount(
+          currentAmount
+        )} will be changed to ${formatAmount(selectedAmount as number)}${
+          unit.long
+        }.`
+      : "";
+  if (summary.textContent !== summaryText) summary.textContent = summaryText;
+  summary.hidden = !summaryText;
+};
+
+// The button text follows the selected amount
+const onAmountChange = (event: Event) => {
+  const target = event.target as Element | null;
+  if (!target?.closest?.(".en__hubPledge__state .en__field--donationAmt")) {
+    return;
+  }
+  const overlay = document.querySelector(
+    ".en__hubOverlay--pledge .en__hubOverlay__popup"
+  );
+  if (overlay) clarifyNewAmount(overlay);
+};
+
+// EN's confirmation copy only knows [~amount], and on this screen that is the
+// gift's amount *before* the update (EN reuses the data it loaded with the
+// list and ignores the save response). So the copy can use [~new amount],
+// EN's own token on other hub states, and it's filled here with the amount
+// the donor saved: "Your next gift of [~new amount] will process..." becomes
+// "Your next gift of $60 will process...". A "$" right before the token is
+// dropped, since the amount already has one
+const NEW_AMOUNT_TOKEN = /\$?\[~new amount\]/g;
+let savedAmount: number | null = null;
+
+// The amount field is gone on the confirmation screen, so read it when
+// "Update and save" is clicked
+const onUpdateClick = (event: Event) => {
+  const button = (event.target as Element | null)?.closest?.(
+    ".en__hubPledge__state .en__hubPledge__panel--buttons button"
+  );
+  const field = button
+    ?.closest(".en__hubPledge__state")
+    ?.querySelector(".en__field--donationAmt");
+  if (field) savedAmount = getSelectedAmount(field);
+};
+
+const fillNewAmount = (overlay: Element) => {
+  const state = overlay.querySelector<HTMLElement>(".en__hubPledge__state");
+  // Only after the save: the edit screen still has the amount field
+  if (!state || state.querySelector(".en__field--donationAmt")) return;
+  const currentAmount = parseFloat(state.dataset.engridCurrentAmount ?? "");
+  const amount = savedAmount ?? (isNaN(currentAmount) ? null : currentAmount);
+  // The summary above the button ("...will be changed to...") stays on the
+  // confirmation screen: it now says the change is done. Without a change
+  // (same amount, or unknown), it goes away
+  const summary = state.querySelector<HTMLElement>(".engrid-hub-amount-change");
+  if (summary) {
+    const frequency =
+      (selectedGiftId && giftFrequencies[selectedGiftId]) || giftFrequency;
+    const unit = (frequency && giftFrequencyUnits[frequency]) || {
+      short: "",
+      long: "",
+    };
+    const summaryText =
+      amount !== null && !isNaN(currentAmount) && amount !== currentAmount
+        ? `Your ${frequency ? `${frequency} ` : ""}gift of ${formatAmount(
+            currentAmount
+          )} has been changed to ${formatAmount(amount)}${unit.long}.`
+        : "";
+    if (summary.textContent !== summaryText) summary.textContent = summaryText;
+    summary.hidden = !summaryText;
+  }
+  if (amount === null) return;
+  const walker = document.createTreeWalker(state, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (node.data.includes("[~new amount]")) nodes.push(node);
+  }
+  nodes.forEach((node) => {
+    node.data = node.data.replace(NEW_AMOUNT_TOKEN, formatAmount(amount));
+  });
+  if (nodes.length) logger.log(`Filled [~new amount] with ${amount}`);
 };
 
 // EN's recurring gift data has no frequency, but the giving history does
@@ -427,8 +609,11 @@ const refreshGiftFrequency = (overlay: Element) => {
 const updateOverlayTitle = (overlay: Element) => {
   const title = overlay.querySelector<HTMLElement>(".en__hubOverlay__header h2");
   if (!title) return;
-  if (title.dataset.engridTitle === undefined) {
-    title.dataset.engridTitle = title.textContent || "";
+  // EN adds the h2 empty and fills it right after. Only keep the original
+  // title once it has text, or the empty one would be written back for good
+  if (!title.dataset.engridTitle) {
+    if (!title.textContent) return;
+    title.dataset.engridTitle = title.textContent;
   }
   const isEditing = !!overlay.querySelector(".en__hubPledge__state");
   const label =
@@ -448,6 +633,9 @@ const updateOverlay = () => {
     ".en__hubOverlay--pledge .en__hubOverlay__popup"
   );
   if (!overlay) return;
+  // Before the ask string, which can change the prefilled current amount
+  if (isAutoOpenHub()) clarifyNewAmount(overlay);
+  fillNewAmount(overlay);
   stripGiftCurrency(overlay);
   applyDynamicMonthlyAskString(overlay);
   addOtherCurrencySymbol(overlay);
@@ -464,6 +652,12 @@ const updateOverlay = () => {
 };
 
 export const supporterHubImprovements = () => {
+  if (isAutoOpenHub()) {
+    document.addEventListener("change", onAmountChange);
+    document.addEventListener("input", onAmountChange);
+  }
+  // Remember the saved amount for [~new amount] on the confirmation screen
+  document.addEventListener("click", onUpdateClick, true);
   // Remember which gift opens in the edit screen. Capture phase, so it runs
   // before EN swaps the list for the edit screen
   document.addEventListener(
