@@ -95,3 +95,52 @@ html:has(.engrid-hub-inline),
 body:has(.engrid-hub-inline) {
   overflow-y: visible !important;
 }
+
+// Mobile (stacked layout, below the 2-column breakpoint): show "Need help?"
+// and "Log out" below the widget, so donors see the upgrade before Log out.
+// They're in the same copy block as the welcome text, so the column and the
+// copy block are unboxed (display: contents) and the row becomes a flex
+// column to reorder the paragraphs. Expects the copy block's first h2 to be
+// "Need help?", followed by its text and the Log out link.
+// :has(.engrid-hub-inline) limits this to the Upgrade Hub, and the page type
+// attribute gives it enough specificity to replace ENgrid's grid layout
+@media screen and (max-width: #{$two_col_content-column_min-width - 1px}) {
+  [data-engrid-page-type="supporterhub"]
+    .en__component--advrow:has(.engrid-hub-inline) {
+    display: flex;
+    flex-direction: column;
+
+    > .content-header {
+      order: 1;
+    }
+
+    > .body-title {
+      order: 2;
+    }
+
+    > .body-top,
+    > .body-top > .en__component--copyblock {
+      display: contents !important;
+    }
+
+    // The column's padding is gone with display: contents, so each paragraph
+    // gets it instead
+    > .body-top > .en__component--copyblock > * {
+      order: 3;
+      padding: var(--engrid__body-top_padding);
+    }
+
+    > .body-main {
+      order: 4;
+    }
+
+    > .body-top > .en__component--copyblock > h2,
+    > .body-top > .en__component--copyblock > h2 ~ * {
+      order: 5;
+    }
+
+    > .content-footer {
+      order: 6;
+    }
+  }
+}
