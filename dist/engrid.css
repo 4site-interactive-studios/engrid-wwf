@@ -19,7 +19,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 3, 2026 @ 11:19:52 ET
+ *  Date: Tuesday, December 15, 2026 @ 11:08:49 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -12785,7 +12785,7 @@ body[data-engrid-debug]:before{
 .en__hubOverlay.engrid-hub-inline>.en__hubOverlay__popup:has(>.en__hubOverlay__loading--active){
   min-height:10rem;
 }
-.en__hubOverlay.engrid-hub-inline .en__field--ccexpire,.en__hubOverlay.engrid-hub-inline .en__hubOverlay__header,.en__hubOverlay.engrid-hub-inline .en__hubPledge__list__actions .en__button--close,.en__hubOverlay.engrid-hub-inline .en__hubUpdateCC{
+.en__hubOverlay.engrid-hub-inline .en__hubOverlay__header,.en__hubOverlay.engrid-hub-inline .en__hubPledge__list__actions .en__button--close,.en__hubOverlay.engrid-hub-inline .en__hubPledge__state--activeRecurring .en__field--ccexpire,.en__hubOverlay.engrid-hub-inline .en__hubPledge__state--activeRecurring .en__hubUpdateCC{
   display:none;
 }
 .en__hubOverlay.engrid-hub-inline .engrid-hub-amount-change{
@@ -12813,6 +12813,35 @@ body[data-engrid-debug]:before{
 
 body:has(.engrid-hub-inline),html:has(.engrid-hub-inline){
   overflow-y:visible !important;
+}
+
+@media screen and (max-width:1023px){
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline){
+    display:flex;
+    flex-direction:column;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.content-header{
+    order:1;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-title{
+    order:2;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-top,[data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-top>.en__component--copyblock{
+    display:contents !important;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-top>.en__component--copyblock>*{
+    order:3;
+    padding:var(--engrid__body-top_padding);
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-main{
+    order:4;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-top>.en__component--copyblock>h2,[data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.body-top>.en__component--copyblock>h2~*{
+    order:5;
+  }
+  [data-engrid-page-type=supporterhub] .en__component--advrow:has(.engrid-hub-inline)>.content-footer{
+    order:6;
+  }
 }
 body{
   opacity:1;

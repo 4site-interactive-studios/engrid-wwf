@@ -152,6 +152,10 @@ export class SupporterHubAutoOpen {
 
   // EN adds and removes the overlay (and swaps the list and edit views inside
   // it) as the supporter navigates, so we watch the whole form.
+  // EN also resets the overlay's classes whenever its router handles the
+  // gadget route again while the overlay is open (showGadget() calls
+  // setClassName(), which removes every class, ours included). That turns
+  // the inline widget back into a lightbox, so class changes are watched too.
   private watchOverlay() {
     const form = document.querySelector(".en__component--page");
     if (!form) return;
@@ -159,6 +163,17 @@ export class SupporterHubAutoOpen {
 
     new MutationObserver((records) => {
       records.forEach((record) => {
+        if (record.type === "attributes") {
+          const target = record.target as HTMLElement;
+          if (
+            target.matches(overlaySelector) &&
+            !target.classList.contains(this.inlineClass)
+          ) {
+            this.logger.log("EN reset the overlay classes, making it inline again");
+            this.makeInline(target);
+          }
+          return;
+        }
         record.addedNodes.forEach((node) => {
           if (!(node instanceof HTMLElement)) return;
           if (node.matches(overlaySelector)) {
@@ -167,6 +182,9 @@ export class SupporterHubAutoOpen {
           }
           const overlay = node.closest(overlaySelector) as HTMLElement | null;
           if (!overlay) return;
+          if (!overlay.classList.contains(this.inlineClass)) {
+            this.makeInline(overlay);
+          }
           if (this.containsOrMatches(node, ".en__hubPledge__list--list")) {
             this.onListShown(overlay);
           }
@@ -188,7 +206,12 @@ export class SupporterHubAutoOpen {
           }
         });
       });
-    }).observe(form, { childList: true, subtree: true });
+    }).observe(form, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
   }
 
   private makeInline(overlay: HTMLElement) {
