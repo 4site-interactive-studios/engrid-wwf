@@ -17,7 +17,7 @@
  *
  *  ENGRID PAGE TEMPLATE ASSETS
  *
- *  Date: Thursday, December 3, 2026 @ 11:19:52 ET
+ *  Date: Tuesday, December 15, 2026 @ 07:54:45 ET
  *  By: pedroluan
  *  ENGrid styles: v0.28.3
  *  ENGrid scripts: v0.28.7
@@ -31849,6 +31849,10 @@ class SupporterHubAutoOpen {
     this.open();
   } // EN adds and removes the overlay (and swaps the list and edit views inside
   // it) as the supporter navigates, so we watch the whole form.
+  // EN also resets the overlay's classes whenever its router handles the
+  // gadget route again while the overlay is open (showGadget() calls
+  // setClassName(), which removes every class, ours included). That turns
+  // the inline widget back into a lightbox, so class changes are watched too.
 
 
   watchOverlay() {
@@ -31857,6 +31861,17 @@ class SupporterHubAutoOpen {
     const overlaySelector = this.getOverlaySelector();
     new MutationObserver(records => {
       records.forEach(record => {
+        if (record.type === "attributes") {
+          const target = record.target;
+
+          if (target.matches(overlaySelector) && !target.classList.contains(this.inlineClass)) {
+            this.logger.log("EN reset the overlay classes, making it inline again");
+            this.makeInline(target);
+          }
+
+          return;
+        }
+
         record.addedNodes.forEach(node => {
           if (!(node instanceof HTMLElement)) return;
 
@@ -31867,6 +31882,10 @@ class SupporterHubAutoOpen {
 
           const overlay = node.closest(overlaySelector);
           if (!overlay) return;
+
+          if (!overlay.classList.contains(this.inlineClass)) {
+            this.makeInline(overlay);
+          }
 
           if (this.containsOrMatches(node, ".en__hubPledge__list--list")) {
             this.onListShown(overlay);
@@ -31890,7 +31909,9 @@ class SupporterHubAutoOpen {
       });
     }).observe(form, {
       childList: true,
-      subtree: true
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"]
     });
   }
 
