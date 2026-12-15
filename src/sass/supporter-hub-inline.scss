@@ -41,12 +41,16 @@
     display: none;
   }
 
-  // Supporters can't change their payment method in this experience: hide the
-  // expiration date and the card number block (static number, edit pencil and
-  // the collapsed new card + billing address fields). The fields stay in the
-  // DOM, so EN still submits the current card details unchanged.
-  .en__field--ccexpire,
-  .en__hubUpdateCC {
+  // Supporters can't change their payment method on an active gift in this
+  // experience: hide the expiration date and the card number block (static
+  // number, edit link and the collapsed new card + billing address fields).
+  // The fields stay in the DOM, so EN still submits the current card details
+  // unchanged.
+  // Only on active gifts: an inactive gift (EN's "dormantRecurring" state,
+  // shown when the donor has no active gift) needs the card fields to be
+  // reactivated, so they stay visible there
+  .en__hubPledge__state--activeRecurring .en__field--ccexpire,
+  .en__hubPledge__state--activeRecurring .en__hubUpdateCC {
     display: none;
   }
 
